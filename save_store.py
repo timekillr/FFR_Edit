@@ -129,7 +129,7 @@ class SaveStore:
                 saves.append({'id': sid, 'name': p.name, 'slot': slot, 'label': 'Autosave' if slot == 0 else f'Slot {slot}', 'path': str(p), 'source': source, 'mtime': info.st_mtime, 'size': info.st_size})
             except OSError:
                 continue
-        return {'saves': sorted(saves, key=lambda s: -s['mtime']), 'running': self.running(), 'message': self.message, 'version': '0.2.0', 'discovery_warnings': self.discovery_warnings}
+        return {'saves': sorted(saves, key=lambda s: -s['mtime']), 'running': self.running(), 'message': self.message, 'version': '0.2.1', 'discovery_warnings': self.discovery_warnings}
 
     def add_folder(self, folder):
         p = Path(folder).expanduser().resolve(strict=True)

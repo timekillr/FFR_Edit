@@ -47,7 +47,7 @@ function Editor() {
   const notice=<PanelSectionRow><div style={{whiteSpace:'normal',wordBreak:'break-word',padding:8}}>{message|| (info.running?'Game is running. Close it before saving or restoring.':dirty?`${dirty} pending change(s). Save when ready.`:'All changes are backed up before writing.')}</div></PanelSectionRow>;
   const button=(text:string,onClick:()=>void,disabled=false,description?:string)=><PanelSectionRow><ButtonItem layout="below" disabled={busy||disabled} description={description} onClick={onClick}>{text}</ButtonItem></PanelSectionRow>;
   return <>
-    <PanelSection title="FFR Edit · 0.2.0">
+    <PanelSection title="FFR Edit · 0.2.1">
       {['Saves','Editor','Backups','Connection'].map(name=><PanelSectionRow key={name}><ButtonItem layout="below" disabled={busy} onClick={()=>{setTab(name);setConfirm('');}}>{tab===name?'● '+name:name}</ButtonItem></PanelSectionRow>)}
       {notice}
       {doc&&<BackupStatus document={doc}/>}

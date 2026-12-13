@@ -1,6 +1,12 @@
 # FFR Edit
 
-A Final Fantasy Resonance save editor for Decky Loader, Steam Deck and Linux Steam Machines. Android and local web clients use the same save service. This is an 0.2.0 maintenance release; it has automated synthetic-save coverage but still needs in-game validation on a real save.
+A Final Fantasy Resonance save editor for Decky Loader, Steam Deck and Linux Steam Machines. Android and local web clients use the same save service. Automated tests use synthetic saves. In-game validation on a real save is still needed.
+
+## Fixed in 0.2.1
+
+The plugin ZIP now declares the [FFR Edit repository](https://github.com/timekillr/FFR_Edit) in `ffr-edit/package.json` so DeckyHub can identify the plugin and offer updates. The build checks this URL inside the finished ZIP before publication.
+
+If DeckyHub cannot identify your 0.2.0 installation, install **FFR_Edit.zip** manually once using the [install instructions](#install). You can keep your current Android companion.
 
 ## Fixed in 0.2.0
 
