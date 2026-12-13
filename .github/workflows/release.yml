@@ -60,4 +60,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          gh release create "v$VERSION" artifacts/FFR_Edit.zip artifacts/SHA256SUMS --target "$(git rev-parse HEAD)" --title "FFR Edit $VERSION" --notes "Declares the FFR Edit repository in the plugin ZIP so DeckyHub can identify the installation and offer updates. Packaging now verifies the URL inside the ZIP. If DeckyHub cannot identify v0.2.0, install FFR_Edit.zip manually once through Decky. No Android companion update is required."
+          gh release create "v$VERSION" artifacts/FFR_Edit.zip artifacts/SHA256SUMS --target "$(git rev-parse HEAD)" --title "FFR Edit $VERSION" --notes "Save and restore now tell you when the file changed but a later backup, refresh or disk sync failed. Turning off the companion blocks queued commands. Web confirmations now appear in the app and blank quantities are rejected. Update FFR Edit Companion to 0.2.1 for the Android fixes."
