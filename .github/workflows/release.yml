@@ -32,7 +32,7 @@ jobs:
           PYCODE
           git rm --ignore-unmatch source-bootstrap.zip source-bootstrap.b64
           git add --all
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import tested FFR Edit 0.2.0 source'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import tested FFR Edit source'
           git push origin HEAD:main
       - uses: actions/setup-node@v4
         with:
@@ -60,4 +60,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          gh release create "v$VERSION" artifacts/FFR_Edit.zip artifacts/SHA256SUMS --target "$(git rev-parse HEAD)" --title "FFR Edit $VERSION" --notes "Fixes QAM/menu remount resets by retaining the open workspace and pending edits. Adds verified backup receipts and checksum checks, stable Connection navigation, HTTPS self-test and explicit listener errors. Release gates cover the shipped native UI against the real backend, browser HTTPS pairing/edit/restore and production Android TLS transport. Physical SteamOS/controller and your own LAN validation still need an on-device check."
+          gh release create "v$VERSION" artifacts/FFR_Edit.zip artifacts/SHA256SUMS --target "$(git rev-parse HEAD)" --title "FFR Edit $VERSION" --notes "Declares the FFR Edit repository in the plugin ZIP so DeckyHub can identify the installation and offer updates. Packaging now verifies the URL inside the ZIP. If DeckyHub cannot identify v0.2.0, install FFR_Edit.zip manually once through Decky. No Android companion update is required."
