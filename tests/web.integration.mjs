@@ -27,7 +27,7 @@ try{
  });
  const html=await request('/');assert.equal(html.status,200);
  dom=new JSDOM(html.body,{runScripts:'outside-only',url:origin,pretendToBeVisual:true});
- const w=dom.window;w.confirm=()=>true;
+ const w=dom.window;w.confirm=()=>{throw Error('WebView native confirmations unavailable');};
  w.fetch=(path,options)=>request(path,{...options,signal:options.signal});
  w.eval((await request('/browser-bridge.js')).body);w.eval((await request('/app.js')).body);
  const until=async(fn)=>{for(let i=0;i<150;i++){if(fn())return;await new Promise(r=>setTimeout(r,25));}assert.ok(fn(),'Expected UI state: '+w.document.body.textContent);};
@@ -53,11 +53,11 @@ try{
  $('backup').click();await until(()=>$('alert').textContent.includes('Manual backup saved and verified'));
  let archive=await rpc('execute','get_backups',{sid:save.id});assert.ok(archive.backups.every(b=>b.verified));
  const original=archive.backups.at(-1);
- $('save').click();await until(()=>$('alert').textContent.includes('Saved. The previous'));
+ $('save').click();$('confirmApply').click();await until(()=>$('alert').textContent.includes('Saved. The previous'));
  let actual=await rpc('execute','open',{sid:save.id});assert.equal(actual.fields.find(f=>f.path==='Player.currentMoney').value,'444');
  w.document.querySelector('[data-tab=backups]').click();$('refreshBackups').click();await until(()=>$('alert').textContent.includes('Backup files read back and verified'));
  // Restore the earliest original snapshot from the actual rendered list.
- const candidates=w.document.querySelectorAll('#backupList button');candidates[candidates.length-1].click();
+ const candidates=w.document.querySelectorAll('#backupList button');candidates[candidates.length-1].click();$('confirmApply').click();
  await until(()=>$('alert').textContent==='Backup restored.');
  assert.equal(createHash('sha256').update(readFileSync(save.path)).digest('hex'),env.original_sha256);
  assert.ok(original.verified);

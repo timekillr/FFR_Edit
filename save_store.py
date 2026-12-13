@@ -39,6 +39,10 @@ def game_running():
             continue
     return False
 
+class DirectorySyncError(OSError):
+    """Replacement completed but directory durability could not be confirmed."""
+
+
 class SaveStore:
     def __init__(self, directory, homes=None, engine=None, running=game_running):
         self.directory = Path(directory)
@@ -129,7 +133,7 @@ class SaveStore:
                 saves.append({'id': sid, 'name': p.name, 'slot': slot, 'label': 'Autosave' if slot == 0 else f'Slot {slot}', 'path': str(p), 'source': source, 'mtime': info.st_mtime, 'size': info.st_size})
             except OSError:
                 continue
-        return {'saves': sorted(saves, key=lambda s: -s['mtime']), 'running': self.running(), 'message': self.message, 'version': '0.2.1', 'discovery_warnings': self.discovery_warnings}
+        return {'saves': sorted(saves, key=lambda s: -s['mtime']), 'running': self.running(), 'message': self.message, 'version': '0.2.2', 'discovery_warnings': self.discovery_warnings}
 
     def add_folder(self, folder):
         p = Path(folder).expanduser().resolve(strict=True)
@@ -166,7 +170,10 @@ class SaveStore:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, path)
-            SaveStore.sync_dir(path.parent)
+            try:
+                SaveStore.sync_dir(path.parent)
+            except OSError as error:
+                raise DirectorySyncError(str(error)) from error
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
@@ -264,14 +271,32 @@ class SaveStore:
         if digest(raw) != revision:
             raise ValueError('This save changed on disk. Reload it before editing or restoring.')
         new = transform(raw)
-        self.engine(new)  # Never replace a save that cannot be parsed/checksummed.
+        validated = self.engine(new)  # Never replace a save that cannot be parsed/checksummed.
         self.backup_raw(sid, raw, reason)
         current, _ = self.read(path)
         if digest(current) != revision or self.running():
             raise ValueError('The save or game state changed. Reload and try again after closing the game.')
-        self.atomic(path, new, info)
-        self.message = 'Save written. The previous file is backed up.'
-        return self.open(sid)
+        warnings = []
+        try:
+            self.atomic(path, new, info)
+        except DirectorySyncError:
+            warnings.append('Disk sync could not be confirmed.')
+        # From this point the replacement happened. A fresh snapshot, archive
+        # listing or decode failure must never look like a failed transaction.
+        revision = digest(new)
+        try:
+            result = self.open(sid)
+            if result['revision'] != revision:
+                warnings.append('The file changed again after writing.')
+        except Exception:
+            result = {**validated, 'save_id': sid, 'revision': revision, 'backups': [],
+                      'backup_summary': None}
+            warnings.append('Could not refresh the save and verify its new backup.')
+        self.message = 'File written. The previous file is backed up.'
+        if warnings:
+            self.message += ' ' + ' '.join(warnings) + ' Reopen the slot and verify it before any further edits.'
+            result['write_warning'] = self.message
+        return {**result, 'applied_revision': revision}
 
     def commit(self, sid, revision, edits, operations):
         return self.replace(sid, revision, lambda raw: base64.b64decode(self.engine(raw, 'edit', edits=edits, operations=operations)['raw'], validate=True), 'before edit')

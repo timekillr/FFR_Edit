@@ -21,6 +21,30 @@ class SaveTests(unittest.TestCase):
         self.path=self.save_dir/'GameSaveData1.sav';self.path.write_bytes(self.raw)
         self.store=SaveStore(Path(self.tmp.name)/'settings',homes=[self.home],running=lambda:False)
         self.sid=next(iter(self.store.files))
+    def test_post_write_failures_return_receipt(self):
+        original = self.store.open(self.sid)
+        backup = original['backups'][0]['id']
+        real = self.store.backup_raw
+        def disk_full(sid, raw, reason):
+            if reason == 'opened for editing':
+                raise OSError('full disk')
+            return real(sid, raw, reason)
+        with patch.object(self.store, 'backup_raw', side_effect=disk_full):
+            result = self.store.commit(self.sid, original['revision'],
+                                       [{'path': 'Player.currentMoney', 'v': '225'}], [])
+        self.assertIn('File written', result['write_warning'])
+        self.assertNotEqual(self.path.read_bytes(), self.raw)
+        self.assertEqual(digest(self.path.read_bytes()), result['applied_revision'])
+        sync = SaveStore.sync_dir
+        def fail_sync(directory):
+            if directory == self.save_dir:
+                raise OSError('sync failed')
+            sync(directory)
+        with patch.object(SaveStore, 'sync_dir', side_effect=fail_sync):
+            restored = self.store.restore(self.sid, result['revision'], backup)
+        self.assertIn('Disk sync', restored['write_warning'])
+        self.assertEqual(self.path.read_bytes(), self.raw)
+
     def test_discovery_and_dedup(self):
         roots=self.home/'.steam';roots.mkdir();(roots/'steam').symlink_to(self.home/'.local/share/Steam')
         self.assertEqual(len(self.store.discover()['saves']),1)

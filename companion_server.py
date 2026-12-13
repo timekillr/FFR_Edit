@@ -19,7 +19,7 @@ from urllib.parse import urlsplit, parse_qs
 
 expected_session = contextvars.ContextVar('companion_session', default=None)
 PROTOCOL = 1
-VERSION = '0.2.1'
+VERSION = '0.2.2'
 PORT = 52882
 WEB_COOKIE = '__Host-FFREdit'
 WEB_ROOT = Path(__file__).resolve().parent / 'web'
@@ -62,6 +62,8 @@ class CompanionServer:
         self.handlers = set()
         self.commands = OrderedDict()
         self.command_lock = asyncio.Lock()
+        self.generation = 0
+        self.request_guard = contextvars.ContextVar('request_guard', default=None)
         self.last_seen = {}
         self.config = {'enabled': False, 'server_id': secrets.token_hex(16), 'devices': {}}
         try:
@@ -187,13 +189,24 @@ class CompanionServer:
         self.persist()
         return self.status()
 
+    def check_command(self):
+        guard = self.request_guard.get()
+        if guard is not None:
+            generation, device_id = guard
+            if generation != self.generation or self.server is None:
+                raise ApiError(409, 'Companion stopped. Reconnect and refresh before trying again.')
+            if not any(d['id'] == device_id for d in self.config['devices'].values()):
+                raise ApiError(401, 'This phone is no longer paired.')
+
     async def close(self, cancel_commands=False):
+        # Invalidate waiting requests before yielding, including on a rapid restart.
+        self.generation += 1
         self.pair_code = ''
         self.self_test = None
-        if self.server:
-            self.server.close()
-            await self.server.wait_closed()
-            self.server = None
+        server, self.server = self.server, None
+        if server:
+            server.close()
+            await server.wait_closed()
         tasks = list(self.handlers)
         for task in tasks:
             task.cancel()
@@ -201,8 +214,7 @@ class CompanionServer:
             await asyncio.gather(*tasks, return_exceptions=True)
         if cancel_commands:
             jobs = [item[1] for item in self.commands.values() if not item[1].done()]
-            for job in jobs:
-                job.cancel()
+            # Drain a transaction already running in a worker thread.
             if jobs:
                 await asyncio.gather(*jobs, return_exceptions=True)
 
@@ -274,6 +286,9 @@ class CompanionServer:
         return device
 
     async def dispatch(self, device, data):
+        if self.server is None:
+            raise ApiError(409, 'Companion stopped. Reconnect before trying again.')
+        generation = self.generation
         methods = {name: name for name in ('discover', 'open', 'commit', 'backup', 'backup_all', 'restore', 'get_backups')}
         method, args, request_id = data.get('method'), data.get('args', {}), data.get('request_id')
         if not isinstance(method, str) or method not in methods or not isinstance(args, dict):
@@ -294,9 +309,9 @@ class CompanionServer:
                 self.commands.pop(finished)
             async def execute():
                 async with self.command_lock:
-                    # Recheck revocation after waiting for another command.
-                    if not any(d['id'] == device['id'] for d in self.config['devices'].values()):
-                        raise ApiError(401, 'This phone is no longer paired.')
+                    # This task owns its context. Check again inside the plugin's lock.
+                    self.request_guard.set((generation, device['id']))
+                    self.check_command()
                     result = await self.plugin.execute(method, args)
                     return json.loads(json.dumps(result, allow_nan=False))
             job = asyncio.create_task(execute())

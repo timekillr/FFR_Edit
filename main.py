@@ -26,6 +26,7 @@ class Plugin:
         if method not in methods or not isinstance(args, dict):
             raise ValueError('Unknown save operation.')
         async with self.lock:
+            self.companion.check_command()
             task = asyncio.create_task(asyncio.to_thread(methods[method], **args))
             try:
                 return await asyncio.shield(task)

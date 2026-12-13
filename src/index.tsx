@@ -47,7 +47,7 @@ function Editor() {
   const notice=<PanelSectionRow><div style={{whiteSpace:'normal',wordBreak:'break-word',padding:8}}>{message|| (info.running?'Game is running. Close it before saving or restoring.':dirty?`${dirty} pending change(s). Save when ready.`:'All changes are backed up before writing.')}</div></PanelSectionRow>;
   const button=(text:string,onClick:()=>void,disabled=false,description?:string)=><PanelSectionRow><ButtonItem layout="below" disabled={busy||disabled} description={description} onClick={onClick}>{text}</ButtonItem></PanelSectionRow>;
   return <>
-    <PanelSection title="FFR Edit · 0.2.1">
+    <PanelSection title="FFR Edit · 0.2.2">
       {['Saves','Editor','Backups','Connection'].map(name=><PanelSectionRow key={name}><ButtonItem layout="below" disabled={busy} onClick={()=>{setTab(name);setConfirm('');}}>{tab===name?'● '+name:name}</ButtonItem></PanelSectionRow>)}
       {notice}
       {doc&&<BackupStatus document={doc}/>}
@@ -64,7 +64,7 @@ function Editor() {
     {tab==='Editor'&&<PanelSection title={info.saves.find(s=>s.id===sid)?.label||'Choose a save first'}>
       {!doc&&<PanelSectionRow><p>Open a save from Saves to begin editing.</p></PanelSectionRow>}
       {doc&&<>
-        {button(confirm==='save'?'Confirm save to disk':'Save changes',()=>ask('save',async()=>{setDoc(await execute('commit',{sid,revision:doc.revision,edits:Object.entries(edits).map(([path,v])=>({path,v})),operations:ops}));setEdits({});setOps([]);setInfo(await state());setMessage('Saved. The previous file is backed up.');}),!dirty)}
+        {button(confirm==='save'?'Confirm save to disk':'Save changes',()=>ask('save',async()=>{const written=await execute('commit',{sid,revision:doc.revision,edits:Object.entries(edits).map(([path,v])=>({path,v})),operations:ops});setDoc(written);setEdits({});setOps([]);setMessage(written.write_warning||'Saved. The previous file is backed up.');}),!dirty)}
         {button('View & verify backups',()=>{setTab('Backups');setConfirm('');})}
         {button('Back up this save now',()=>void run(async()=>{const result=await execute('backup',{sid});setDoc(old=>old?{...old,backups:result.backups,backup_summary:result.backup_summary}:old);setMessage('Manual backup saved and verified on disk.');}))}
         {button(confirm==='reload'?'Confirm discard & reload':'Reload from disk',()=>ask('reload',async()=>{await load(sid);}))}
@@ -90,7 +90,7 @@ function Editor() {
     {tab==='Backups'&&<PanelSection title="Backups for the open save">
       {!doc&&<PanelSectionRow><div>Open a save to view its backups.</div></PanelSectionRow>}
       {doc&&button('Verify backups now',()=>void run(async()=>{const next=await execute('get_backups',{sid});setDoc(old=>old?{...old,...next}:old);setMessage('Backup files read back and checked against their SHA-256 checksums.');}))}
-      {doc?.backups.map(b=><PanelSectionRow key={b.id}><ButtonItem layout="below" disabled={busy||!b.verified} description={`${b.reason} · ${b.size.toLocaleString()} bytes · ${b.verified?'SHA-256 verified':b.error||'Verification failed'}. Restore first backs up the current save.`} onClick={()=>ask(b.id,async()=>{setDoc(await execute('restore',{sid,revision:doc.revision,backup_id:b.id}));setEdits({});setOps([]);setMessage('Backup restored. The previous save is also backed up.');})}>{confirm===b.id?'Confirm restore (discard pending edits)':`${new Date(b.created*1000).toLocaleString()} · ${b.id.slice(0,8)}`}</ButtonItem></PanelSectionRow>)}
+      {doc?.backups.map(b=><PanelSectionRow key={b.id}><ButtonItem layout="below" disabled={busy||!b.verified} description={`${b.reason} · ${b.size.toLocaleString()} bytes · ${b.verified?'SHA-256 verified':b.error||'Verification failed'}. Restore first backs up the current save.`} onClick={()=>ask(b.id,async()=>{const written=await execute('restore',{sid,revision:doc.revision,backup_id:b.id});setDoc(written);setEdits({});setOps([]);setMessage(written.write_warning||'Backup restored. The previous save is also backed up.');})}>{confirm===b.id?'Confirm restore (discard pending edits)':`${new Date(b.created*1000).toLocaleString()} · ${b.id.slice(0,8)}`}</ButtonItem></PanelSectionRow>)}
     </PanelSection>}
     {tab==='Connection'&&<CompanionPanel visible={visible} />}
   </>;

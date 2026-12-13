@@ -2,6 +2,10 @@
 
 A Final Fantasy Resonance save editor for Decky Loader, Steam Deck and Linux Steam Machines. Android and local web clients use the same save service. Automated tests use synthetic saves. In-game validation on a real save is still needed.
 
+## Fixed in 0.2.2
+
+A completed save or restore reports a warning if the following snapshot, disk sync or refresh fails. Check the slot before editing again. Turning off the companion invalidates queued actions while an active write finishes. The web interface has explicit confirmations and rejects blank item quantities. Update the Android companion to 0.2.1 for the same behavior.
+
 ## Fixed in 0.2.1
 
 The plugin ZIP now declares the [FFR Edit repository](https://github.com/timekillr/FFR_Edit) in `ffr-edit/package.json` so DeckyHub can identify the plugin and offer updates. The build checks this URL inside the finished ZIP before publication.
